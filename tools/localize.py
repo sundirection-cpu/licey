@@ -58,6 +58,8 @@ for ch in d['art']:
 for ch in d['lit']:
     for w in ch['works']: image(w.get('img'), 360, 82)
 for ch in d['music']:
+    for c in ch.get('composers', []): image(c['img'], 800, 82)
+for ch in d['music']:
     for w in ch['works']: audio(w['audio'])
 open(DATA, 'w').write('window.LICEY_DATA = ' + json.dumps(d, ensure_ascii=False) + ';\n')
 print('done')

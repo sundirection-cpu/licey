@@ -6,6 +6,7 @@ from content_art import ART
 from content_music import MUSIC
 from content_lit import LIT
 from content_extra import EXTRA
+from composers_music import COMPOSERS, REMOVE_GROUPS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache.json')
@@ -78,6 +79,8 @@ resolve_files(extra_files)
 resolve_files([w['f'] for ch in ART for w in ch['works']])
 resolve_files([w.get('img') for ch in LIT for w in ch['works']])
 resolve_files([w['f'] for ch in MUSIC for w in ch['works']], audio=True)
+resolve_files([c['f'] for cs in COMPOSERS.values() for c in cs])
+resolve_files([w['f'] for cs in COMPOSERS.values() for c in cs for w in c['works'].values() if isinstance(w, dict)], audio=True)
 resolve_ws([w['ws'] for ch in LIT for w in ch['works']])
 
 def media(name):
@@ -111,6 +114,7 @@ for key, src, fld in (('art',ART,'f'),('music',MUSIC,'f'),('lit',LIT,'img')):
                 if k in ex: ch[k] = ex[k]
             if 'works' in ex and not ex['works']: ch['works'] = []; works = []
             if ex.get('groups'):
+                ex['groups'] = [g for g in ex['groups'] if g['h'] not in REMOVE_GROUPS.get(ch['id'], [])]
                 ch['groups'] = [{'h': g['h'], 'p': g.get('p', ''), 'items': [dict({k: v for k, v in i.items() if k != 'f'}, img=media(i['f'])) for i in g['items'] if media(i.get('f'))]} for g in ex['groups']]
             if ex.get('figs'):
                 ch['figs'] = {}
@@ -124,6 +128,26 @@ for key, src, fld in (('art',ART,'f'),('music',MUSIC,'f'),('lit',LIT,'img')):
                 st = ex.get('stories', {}).get(w['t'])
                 if st: w['story'] = st
                 elif ex.get('stories'): print('  нет рассказа:', ch['id'], w['t'])
+        if key == 'music' and ch['id'] in COMPOSERS:
+            comps, used = [], set()
+            for c in COMPOSERS[ch['id']]:
+                idx = []
+                for t, secs in c['works'].items():
+                    i = next((i for i, w in enumerate(ch['works']) if w['t'] == t), None)
+                    if isinstance(secs, dict):
+                        m = media(secs['f'])
+                        if not m: continue
+                        nw = {'t': t, 'a': secs.get('a', c['n']), 'y': secs['y'], 'd': secs['d'], 'audio': m}
+                        if i is None: ch['works'].append(nw); i = len(ch['works']) - 1
+                        else: ch['works'][i].update(nw)
+                        secs = secs['sec']
+                    if i is None: missing.append('WORK:' + t); continue
+                    ch['works'][i]['sec'] = [{'h': h, 'p': ps} for h, ps in secs]
+                    idx.append(i); used.add(i)
+                comps.append({'n': c['n'], 'y': c['y'], 'from': c['from'], 'img': media(c['f']), 'bio': c['bio'], 'w': idx})
+            rest = [i for i in range(len(ch['works'])) if i not in used]
+            if rest: print('  без композитора:', ch['id'], [ch['works'][i]['t'] for i in rest])
+            ch['composers'] = comps
         out[key].append(ch)
 
 with open(os.path.join(HERE, '..', 'data.js'), 'w') as f:
