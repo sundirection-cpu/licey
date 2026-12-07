@@ -8,6 +8,7 @@ from content_lit import LIT
 from content_extra import EXTRA
 from composers_music import COMPOSERS, REMOVE_GROUPS
 from writers_lit import WRITERS
+from people_tags import TAGS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache.json')
@@ -147,7 +148,7 @@ for key, src, fld in (('art',ART,'f'),('music',MUSIC,'f'),('lit',LIT,'img')):
                     if i is None: missing.append('WORK:' + t); continue
                     ch['works'][i]['sec'] = [{'h': h, 'p': ps} for h, ps in secs]
                     idx.append(i); used.add(i)
-                comps.append({'n': c['n'], 'y': c['y'], 'from': c['from'], 'img': media(c['f']), 'bio': c['bio'], 'w': idx})
+                comps.append({'n': c['n'], 'tag': TAGS.get(c['n'], ''), 'y': c['y'], 'from': c['from'], 'img': media(c['f']), 'bio': c['bio'], 'w': idx})
             rest = [i for i in range(len(ch['works'])) if i not in used]
             if rest: print('  без композитора:', ch['id'], [ch['works'][i]['t'] for i in rest])
             ch['composers'] = comps
@@ -167,7 +168,7 @@ for key, src, fld in (('art',ART,'f'),('music',MUSIC,'f'),('lit',LIT,'img')):
                         else: ch['works'][i].update(nw)
                     if i is None: missing.append('BOOK:' + t); continue
                     idx.append(i)
-                wrs.append({'n': c['n'], 'y': c['y'], 'from': c['from'], 'img': img, 'bio': c['bio'], 'w': idx})
+                wrs.append({'n': c['n'], 'tag': TAGS.get(c['n'], ''), 'y': c['y'], 'from': c['from'], 'img': img, 'bio': c['bio'], 'w': idx})
             ch['writers'] = wrs
         out[key].append(ch)
 

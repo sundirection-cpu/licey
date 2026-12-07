@@ -121,6 +121,7 @@ h1.ch{font-family:var(--head);font-weight:600;font-size:36px;line-height:1.04;ma
 .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
 .tcard{display:flex;flex-direction:column;text-align:left;border:0;background:none;padding:0}
 .tcard .tim{aspect-ratio:1;border-radius:16px;overflow:hidden;background:var(--parchment)}
+.tcard .tph{display:flex;height:100%;align-items:center;justify-content:center;font-size:48px;color:var(--wine,#6B1F2B)}
 .tcard .tim img{width:100%;height:100%;object-fit:cover}
 .tcard .tn{font-family:var(--head);font-weight:600;font-size:20px;line-height:1.1;margin-top:8px}
 .tcard .tt{font-size:14px;line-height:1.4;margin-top:2px}
@@ -431,15 +432,29 @@ function renderTab(tab){
   $('#examBtn').onclick = () => startQuiz(tab, null);
 }
 
+// Все композиторы/писатели главы в одном месте: если в карточках есть хоть один, недостающие добавляются туда же.
+function chapterGroups(c){
+  const ppl = c.composers || c.writers; if (!c.groups || !ppl) return c.groups;
+  const same = (m,t) => m.n===t || m.n.split(' ').pop()===t;
+  let best=-1, bn=0;
+  c.groups.forEach((g,gi)=>{ const n=g.items.filter(t=>ppl.some(m=>same(m,t.t))).length; if(n>bn){bn=n;best=gi;} });
+  if (best<0) return c.groups;
+  const shown = c.groups.flatMap(g=>g.items.map(t=>t.t));
+  const short = c.groups[best].items.filter(t=>ppl.some(m=>same(m,t.t))).every(t=>!t.t.includes(' '));
+  const add = ppl.filter(m=>!shown.some(t=>same(m,t))).map(m=>({t:short&&!m.n.startsWith('Музыка')&&!m.n.startsWith('Первые')?m.n.split(' ').pop():m.n, d:m.tag||'', c:m.y, img:m.img}));
+  return c.groups.map((g,gi)=>{ if (gi!==best) return g;
+    let last=-1; g.items.forEach((t,i)=>{ if (ppl.some(m=>same(m,t.t))) last=i; });
+    return {...g, items:[...g.items.slice(0,last+1), ...add, ...g.items.slice(last+1)]}; });
+}
 function renderChapter(tab, idx){
   document.body.classList.remove('on-tab');
-  const c = D[tab][idx];
+  const c0 = D[tab][idx], c = {...c0, groups: chapterGroups(c0)};
   let rows = '';
   if (tab==='art'){
     rows = c.works.map((w,i)=>`<div class="row"><button class="main" data-w="${i}"><div class="arch"><img loading="lazy" src="${esc(w.img.src)}" alt="${esc(w.t)}"></div><div><div class="t">${esc(w.t)}</div><div class="d">${esc(w.a)} · ${esc(w.y)}</div></div><span class="ring">${ARROW}</span></button></div>`).join('');
   } else if (tab==='music' && c.composers){
     const shown = new Set((c.groups||[]).flatMap(g=>g.items.map(t=>t.t)));
-    rows = c.composers.map((m,i)=>shown.has(m.n)?'':`<div class="row comp"><button class="main" data-m="${i}"><div class="arch">${m.img?`<img loading="lazy" src="${esc(m.img.src)}" alt="${esc(m.n)}">`:'♪'}</div><div><div class="t">${esc(m.n)}</div><div class="d">${esc(m.y)} · ${esc(m.from)}</div><div class="n">${m.w.length} ${plural(m.w.length,'запись','записи','записей')}</div></div><span class="ring">${ARROW}</span></button></div>`).join('');
+    rows = c.composers.map((m,i)=>shownWriter(shown,m)?'':`<div class="row comp"><button class="main" data-m="${i}"><div class="arch">${m.img?`<img loading="lazy" src="${esc(m.img.src)}" alt="${esc(m.n)}">`:'♪'}</div><div><div class="t">${esc(m.n)}</div><div class="d">${esc(m.y)} · ${esc(m.from)}</div><div class="n">${m.w.length} ${plural(m.w.length,'запись','записи','записей')}</div></div><span class="ring">${ARROW}</span></button></div>`).join('');
   } else if (tab==='music'){
     rows = c.works.map((w,i)=>`<div class="row"><div class="main"><div class="arch">♪</div><div><div class="t">${esc(w.t)}</div><div class="d">${esc(w.a)} · ${esc(w.y)}</div></div><button class="play" data-w="${i}" aria-label="Слушать">${ICON_PLAY}</button></div>${seekRow(i)}<div class="more">${esc(w.d)}${w.story?`<details class="story"><summary>История и что слушать</summary>${w.story.map(p=>`<p>${esc(p)}</p>`).join('')}</details>`:''}${credit(w.audio)}</div></div>`).join('');
   } else if (c.writers){
@@ -457,7 +472,7 @@ function renderChapter(tab, idx){
     <div class="prose" ${c.intro.length?'':'hidden'}>${c.intro.map((p,i)=>{ const f=c.figs&&c.figs[i]; return `<p>${esc(p)}</p>`+(!f?'':f.img2
       ? `<div class="pair"><figure class="fig" data-fig="${i}" data-n="1"><div class="fim"><img loading="lazy" src="${esc(f.img.src)}" alt="${esc(f.c1)}"></div><figcaption>${esc(f.c1)}</figcaption></figure><figure class="fig" data-fig="${i}" data-n="2"><div class="fim"><img loading="lazy" src="${esc(f.img2.src)}" alt="${esc(f.c2)}"></div><figcaption>${esc(f.c2)}</figcaption></figure></div>`
       : `<figure class="fig" data-fig="${i}"><img loading="lazy" src="${esc(f.img.src)}" alt="${esc(f.c)}"><figcaption>${esc(f.c)}</figcaption></figure>`); }).join('')}</div>
-    ${c.groups ? c.groups.map((g,gi)=>`<div class="grp"><h3>${esc(g.h)}</h3>${g.p?`<p class="gp">${esc(g.p)}</p>`:''}<div class="tgrid">${g.items.map((t,ti)=>`<button class="tcard" data-g="${gi}" data-t="${ti}"><div class="tim"><img loading="lazy" src="${esc(t.img.src)}" alt="${esc(t.c)}"></div><div class="tn">${esc(t.t)}</div><div class="tt">${esc(t.d)}</div><div class="tc">${esc(t.c)}</div></button>`).join('')}</div></div>`).join('') : `<div class="sec">Как узнать</div>`}
+    ${c.groups ? c.groups.map((g,gi)=>`<div class="grp"><h3>${esc(g.h)}</h3>${g.p?`<p class="gp">${esc(g.p)}</p>`:''}<div class="tgrid">${g.items.map((t,ti)=>`<button class="tcard" data-g="${gi}" data-t="${ti}"><div class="tim">${t.img?`<img loading="lazy" src="${esc(t.img.src)}" alt="${esc(t.c)}">`:'<span class="tph">♪</span>'}</div><div class="tn">${esc(t.t)}</div><div class="tt">${esc(t.d)}</div><div class="tc">${esc(t.c)}</div></button>`).join('')}</div></div>`).join('') : `<div class="sec">Как узнать</div>`}
     ${c.groups ? '' : c.traits.some(t=>typeof t==='object')
       ? `<div class="tgrid">${c.traits.map((t,i)=>typeof t==='object'
           ? `<button class="tcard" data-t="${i}"><div class="tim"><img loading="lazy" src="${esc(t.img.src)}" alt="${esc(t.c)}"></div><div class="tt">${esc(t.t)}</div><div class="tc">${esc(t.c)}</div></button>`
@@ -475,7 +490,7 @@ function renderChapter(tab, idx){
   app.querySelectorAll('.main[data-wr]').forEach(b => b.onclick = () => go({name:'writer', tab, idx, ci:+b.dataset.wr}));
   app.querySelectorAll('.tcard[data-t]').forEach(b => b.onclick = () => {
     const t = b.dataset.g!=null ? c.groups[+b.dataset.g].items[+b.dataset.t] : c.traits[+b.dataset.t];
-    const ci = c.composers ? c.composers.findIndex(m => m.n===t.t) : -1;
+    const ci = c.composers ? c.composers.findIndex(m => sameWriter(m,t.t)) : -1;
     if (ci>=0) return go({name:'composer', tab, idx, ci});
     const wi = c.writers ? c.writers.findIndex(m => sameWriter(m,t.t)) : -1;
     if (wi>=0) return go({name:'writer', tab, idx, ci:wi});
