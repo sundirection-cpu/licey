@@ -7,6 +7,7 @@ from content_music import MUSIC
 from content_lit import LIT
 from content_extra import EXTRA
 from composers_music import COMPOSERS, REMOVE_GROUPS
+from writers_lit import WRITERS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache.json')
@@ -82,6 +83,8 @@ resolve_files([w['f'] for ch in MUSIC for w in ch['works']], audio=True)
 resolve_files([c['f'] for cs in COMPOSERS.values() for c in cs])
 resolve_files([w['f'] for cs in COMPOSERS.values() for c in cs for w in c['works'].values() if isinstance(w, dict)], audio=True)
 resolve_ws([w['ws'] for ch in LIT for w in ch['works']])
+resolve_files([c['f'] for cs in WRITERS.values() for c in cs])
+resolve_ws([w['ws'] for cs in WRITERS.values() for c in cs for w in c['works'].values() if w])
 
 def media(name):
     r = cache.get('F:'+name) if name else None
@@ -148,6 +151,24 @@ for key, src, fld in (('art',ART,'f'),('music',MUSIC,'f'),('lit',LIT,'img')):
             rest = [i for i in range(len(ch['works'])) if i not in used]
             if rest: print('  без композитора:', ch['id'], [ch['works'][i]['t'] for i in rest])
             ch['composers'] = comps
+        if key == 'lit' and ch['id'] in WRITERS:
+            wrs = []
+            for c in WRITERS[ch['id']]:
+                img, idx = media(c['f']), []
+                for t, b in c['works'].items():
+                    i = next((i for i, w in enumerate(ch['works']) if w['t'] == t), None)
+                    if b:
+                        ws = cache.get('W:'+b['ws'])
+                        if not ws: missing.append('WS:'+b['ws']); continue
+                        nw = {'t': t, 'a': c['n'], 'y': b['y'], 'd': b['d'], 'ws': ws, 'story': b['story']}
+                        if b.get('q'): nw['q'] = b['q']
+                        if img: nw['img'] = img
+                        if i is None: ch['works'].append(nw); i = len(ch['works']) - 1
+                        else: ch['works'][i].update(nw)
+                    if i is None: missing.append('BOOK:' + t); continue
+                    idx.append(i)
+                wrs.append({'n': c['n'], 'y': c['y'], 'from': c['from'], 'img': img, 'bio': c['bio'], 'w': idx})
+            ch['writers'] = wrs
         out[key].append(ch)
 
 with open(os.path.join(HERE, '..', 'data.js'), 'w') as f:

@@ -103,3 +103,7 @@ COMPOSERS['m6'] = _M6
 from composers_m78 import M7 as _M7, M8 as _M8
 COMPOSERS['m7'] = _M7
 COMPOSERS['m8'] = _M8
+# Дополнительные записи (composers_more.py, 2026-12-07)
+from composers_more import MORE as _MORE
+for _ch, _d in _MORE.items():
+    for _c in COMPOSERS[_ch]: _c['works'].update(_d.get(_c['n'], {}))

@@ -402,6 +402,7 @@ function render(){
   if (view.name==='tab') renderTab(view.tab);
   else if (view.name==='chapter') renderChapter(view.tab, view.idx);
   else if (view.name==='composer') renderComposer(view.tab, view.idx, view.ci);
+  else if (view.name==='writer') renderWriter(view.tab, view.idx, view.ci);
   else if (view.name==='quiz') { document.body.classList.remove('on-tab'); renderQuiz(); }
 }
 
@@ -441,8 +442,11 @@ function renderChapter(tab, idx){
     rows = c.composers.map((m,i)=>shown.has(m.n)?'':`<div class="row comp"><button class="main" data-m="${i}"><div class="arch">${m.img?`<img loading="lazy" src="${esc(m.img.src)}" alt="${esc(m.n)}">`:'♪'}</div><div><div class="t">${esc(m.n)}</div><div class="d">${esc(m.y)} · ${esc(m.from)}</div><div class="n">${m.w.length} ${plural(m.w.length,'запись','записи','записей')}</div></div><span class="ring">${ARROW}</span></button></div>`).join('');
   } else if (tab==='music'){
     rows = c.works.map((w,i)=>`<div class="row"><div class="main"><div class="arch">♪</div><div><div class="t">${esc(w.t)}</div><div class="d">${esc(w.a)} · ${esc(w.y)}</div></div><button class="play" data-w="${i}" aria-label="Слушать">${ICON_PLAY}</button></div>${seekRow(i)}<div class="more">${esc(w.d)}${w.story?`<details class="story"><summary>История и что слушать</summary>${w.story.map(p=>`<p>${esc(p)}</p>`).join('')}</details>`:''}${credit(w.audio)}</div></div>`).join('');
+  } else if (c.writers){
+    const shown = new Set((c.groups||[]).flatMap(g=>g.items.map(t=>t.t)));
+    rows = c.writers.map((m,i)=>shownWriter(shown,m)?'':`<div class="row comp"><button class="main" data-wr="${i}"><div class="arch">${m.img?`<img loading="lazy" src="${esc(m.img.src)}" alt="${esc(m.n)}">`:esc(m.n[0])}</div><div><div class="t">${esc(m.n)}</div><div class="d">${esc(m.y)} · ${esc(m.from)}</div><div class="n">${m.w.length} ${plural(m.w.length,'книга','книги','книг')}</div></div><span class="ring">${ARROW}</span></button></div>`).join('');
   } else {
-    rows = c.works.map((w,i)=>`<div class="row"><div class="main"><div class="arch">${w.img?`<img loading="lazy" src="${esc(w.img.src)}" alt="${esc(w.a)}">`:esc(w.a.trim()[0])}</div><div><div class="t">${esc(w.t)}</div><div class="d">${esc(w.a)} · ${esc(w.y)}</div></div></div><div class="more">${w.q?`<blockquote>${esc(w.q)}</blockquote>`:''}<p>${esc(w.d)}</p>${w.story?`<details class="story"><summary>О книге</summary>${w.story.map(p=>`<p>${esc(p)}</p>`).join('')}</details>`:''}${w.ws?`<div class="acts"><button class="btn" data-r="${i}">Читать</button>${S.last&&S.last[w.ws]?`<button class="btn ghost" data-c="${i}">Продолжить</button>`:''}</div>`:''}</div></div>`).join('');
+    rows = c.works.map((w,i)=>bookRow(w,i)).join('');
   }
   const sc = S.scores[c.id], next = D[tab][idx+1];
   app.innerHTML = `
@@ -459,7 +463,7 @@ function renderChapter(tab, idx){
           ? `<button class="tcard" data-t="${i}"><div class="tim"><img loading="lazy" src="${esc(t.img.src)}" alt="${esc(t.c)}"></div><div class="tt">${esc(t.t)}</div><div class="tc">${esc(t.c)}</div></button>`
           : `<div class="tcard plain"><div class="tt">${esc(t)}</div></div>`).join('')}</div>`
       : `<ul class="traits">${c.traits.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`}
-    ${c.works.length && rows?`<div class="sec">${tab==='art'?'Произведения':tab==='music'?(c.composers?((c.groups||[]).some(g=>g.items.some(t=>c.composers.some(m=>m.n===t.t)))?'Ещё композиторы':'Композиторы'):'Слушаем'):'Читаем'}</div>
+    ${c.works.length && rows?`<div class="sec">${tab==='art'?'Произведения':tab==='lit'&&c.writers?((c.groups||[]).some(g=>g.items.some(t=>c.writers.some(m=>sameWriter(m,t.t))))?'Ещё писатели':'Писатели'):tab==='music'?(c.composers?((c.groups||[]).some(g=>g.items.some(t=>c.composers.some(m=>m.n===t.t)))?'Ещё композиторы':'Композиторы'):'Слушаем'):'Читаем'}</div>
     <div class="rows">${rows}</div>`:''}
     <div class="quiz-call"><div class="caps">Викторина</div><h3>Проверьте себя</h3><p>${sc!=null?`Лучший результат: ${sc}%. Вопросы каждый раз перемешиваются, можно пройти ещё раз.`:'Ответьте на несколько вопросов, и знания закрепятся.'}</p><button class="btn big" id="quizBtn">Начать проверку</button></div>
     ${next?`<p class="center"><button class="btn ghost" id="nextBtn">Дальше: ${esc(next.title)} →</button></p>`:''}`;
@@ -468,10 +472,13 @@ function renderChapter(tab, idx){
   if (next) $('#nextBtn').onclick = () => go({name:'chapter', tab, idx:idx+1});
   app.querySelectorAll('.main[data-w]').forEach(b => b.onclick = () => showArt(c.works[+b.dataset.w]));
   app.querySelectorAll('.main[data-m]').forEach(b => b.onclick = () => go({name:'composer', tab, idx, ci:+b.dataset.m}));
+  app.querySelectorAll('.main[data-wr]').forEach(b => b.onclick = () => go({name:'writer', tab, idx, ci:+b.dataset.wr}));
   app.querySelectorAll('.tcard[data-t]').forEach(b => b.onclick = () => {
     const t = b.dataset.g!=null ? c.groups[+b.dataset.g].items[+b.dataset.t] : c.traits[+b.dataset.t];
     const ci = c.composers ? c.composers.findIndex(m => m.n===t.t) : -1;
     if (ci>=0) return go({name:'composer', tab, idx, ci});
+    const wi = c.writers ? c.writers.findIndex(m => sameWriter(m,t.t)) : -1;
+    if (wi>=0) return go({name:'writer', tab, idx, ci:wi});
     showArt({t:t.t, a:t.c, y:'', d:t.more?'':(t.d||''), story:t.more, img:t.img}); });
   app.querySelectorAll('.fig').forEach(b => b.onclick = () => { const f=c.figs[b.dataset.fig];
     if (b.dataset.n==='2') showArt({t:f.c2, a:'', y:'', d:'', img:f.img2}); else showArt({t:f.c1||f.c, a:'', y:'', d:'', img:f.img}); });
@@ -480,6 +487,9 @@ function renderChapter(tab, idx){
   app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const ws=c.works[+b.dataset.c].ws; openReader(ws, S.last[ws]); });
 }
 
+const bookRow = (w,i,noAuthor) => `<div class="row"><div class="main"><div class="arch">${noAuthor?esc(w.t.replace(/[«»"]/g,'').trim()[0]):w.img?`<img loading="lazy" src="${esc(w.img.src)}" alt="${esc(w.a)}">`:esc(w.a.trim()[0])}</div><div><div class="t">${esc(w.t)}</div><div class="d">${noAuthor?'':esc(w.a)+' · '}${esc(w.y)}</div></div></div><div class="more">${w.q?`<blockquote>${esc(w.q)}</blockquote>`:''}<p>${esc(w.d)}</p>${w.story?`<details class="story"><summary>О книге</summary>${w.story.map(p=>`<p>${esc(p)}</p>`).join('')}</details>`:''}${w.ws?`<div class="acts"><button class="btn" data-r="${i}">Читать</button>${S.last&&S.last[w.ws]?`<button class="btn ghost" data-c="${i}">Продолжить</button>`:''}</div>`:''}</div></div>`;
+const sameWriter = (m,t) => m.n===t || m.n.split(' ').pop()===t;
+const shownWriter = (shown,m) => [...shown].some(t=>sameWriter(m,t));
 const plural = (n,a,b,c) => { const m=n%10, h=n%100; return m===1&&h!==11?a:(m>=2&&m<=4&&(h<12||h>14)?b:c); };
 function renderComposer(tab, idx, ci){
   document.body.classList.remove('on-tab');
@@ -498,6 +508,25 @@ function renderComposer(tab, idx, ci){
   $('#backBtn').onclick = () => go({name:'chapter', tab, idx});
   if (next) $('#nextBtn').onclick = () => go({name:'composer', tab, idx, ci:ci+1}); else $('#upBtn').onclick = () => go({name:'chapter', tab, idx});
   app.querySelectorAll('.play').forEach(b => { const i=+b.dataset.w; const seek=app.querySelector(`.seek[data-s="${i}"]`); b.onclick = () => toggleAudio(c.works[i].audio, b, seek); seek.onclick = e => seekClick(e, seek); });
+}
+
+function renderWriter(tab, idx, ci){
+  document.body.classList.remove('on-tab');
+  const c = D[tab][idx], m = c.writers[ci], next = c.writers[ci+1];
+  app.innerHTML = `
+    <div class="bar-top"><button class="back" id="backBtn" aria-label="Назад">${BACK}</button><div class="caps">${esc(c.title)} · Писатель</div></div>
+    ${m.img?`<div class="portrait"><img src="${esc(m.img.src)}" alt="${esc(m.n)}"></div>`:''}
+    <div class="cname"><h1 class="ch">${esc(m.n)}</h1><div class="period">${esc(m.y)}</div></div>
+    <div class="cfrom">${esc(m.from)}</div>
+    <div class="prose">${m.bio.map(p=>`<p>${esc(p)}</p>`).join('')}</div>
+    ${credit(m.img)}
+    <div class="sec">Читаем</div>
+    <div class="rows">${m.w.map(i=>bookRow(c.works[i],i,true)).join('')}</div>
+    ${next?`<p class="center"><button class="btn ghost" id="nextBtn">Дальше: ${esc(next.n)} →</button></p>`:`<p class="center"><button class="btn ghost" id="upBtn">К главе «${esc(c.title)}»</button></p>`}`;
+  $('#backBtn').onclick = () => go({name:'chapter', tab, idx});
+  if (next) $('#nextBtn').onclick = () => go({name:'writer', tab, idx, ci:ci+1}); else $('#upBtn').onclick = () => go({name:'chapter', tab, idx});
+  app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => openReader(c.works[+b.dataset.r].ws));
+  app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const ws=c.works[+b.dataset.c].ws; openReader(ws, S.last[ws]); });
 }
 
 // ---------- quiz ----------
