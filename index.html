@@ -213,6 +213,25 @@ h1.ch{font-family:var(--head);font-weight:600;font-size:36px;line-height:1.04;ma
 .about h2{font-family:var(--head);font-weight:600;font-size:28px;margin:20px 0 6px}
 .about .crest{width:120px;margin:10px auto 0}
 @media (min-width:760px){ h1.ch{font-size:48px} .tab-head h2{font-size:48px} }
+/* Илиада с объяснением слов */
+.il-intro p{margin:0 0 12px;font-size:16px;color:var(--muted)}
+.il-part{margin:26px 0 8px}
+.il-part h3{font-family:var(--head);font-weight:600;font-size:25px;line-height:1.1;margin:0 0 10px;color:var(--bordeaux)}
+.il-part h3 small{display:block;font-family:var(--caps);font-size:11.5px;letter-spacing:.2em;color:var(--muted);font-weight:400;margin-bottom:4px}
+.il-sum{background:var(--parchment);border-radius:18px;padding:14px 16px;margin:0 0 14px}
+.il-sum .caps{color:var(--bordeaux);margin-bottom:6px}
+.il-sum p{margin:0 0 8px;font-size:15.5px;line-height:1.5}.il-sum p:last-child{margin:0}
+.il-verse{font-family:var(--head);font-size:var(--rfs,19px);line-height:1.5;padding-left:34px}
+.il-verse div{position:relative;padding:1px 0;text-indent:-14px;padding-left:14px}
+.il-verse i{position:absolute;left:-34px;width:26px;text-align:right;font-style:normal;font-family:var(--text);font-size:11px;color:var(--gold);top:.45em;text-indent:0}
+.gw{border-bottom:1.5px dotted var(--gold);cursor:pointer}
+.gw.on{background:rgba(184,149,90,.25);border-radius:3px}
+#glTip{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(160%);width:min(92vw,560px);background:var(--bordeaux);color:var(--ivory);border-radius:20px;padding:14px 46px 16px 18px;box-shadow:var(--shadow);transition:transform .22s;z-index:60}
+#glTip.open{transform:translateX(-50%) translateY(0)}
+#glTip b{display:block;font-family:var(--head);font-size:22px;font-weight:600;color:#e6cf9f;margin-bottom:2px}
+#glTip span{font-size:16px;line-height:1.45}
+#glTip button{position:absolute;right:10px;top:10px;background:none;border:0;color:var(--ivory);font-size:20px;width:30px;height:30px}
+.il-fs{display:flex;gap:8px;justify-content:flex-end;margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -243,6 +262,7 @@ h1.ch{font-family:var(--head);font-weight:600;font-size:36px;line-height:1.04;ma
 <audio id="player" preload="auto"></audio>
 
 <script src="data.js"></script>
+<div id="glTip" role="status"><b></b><span></span><button aria-label="Закрыть">✕</button></div>
 <script>
 (() => {
 const D = window.LICEY_DATA;
@@ -395,7 +415,7 @@ reader.addEventListener('click', e => {
 
 // ---------- views ----------
 let view = {name:'tab', tab:S.tab};
-function go(v){ stopAudio(); view = v; if (v.tab){ S.tab=v.tab; save(); } render(); window.scrollTo(0,0); }
+function go(v){ stopAudio(); document.getElementById('glTip').classList.remove('open'); view = v; if (v.tab){ S.tab=v.tab; save(); } render(); window.scrollTo(0,0); }
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => go({name:'tab', tab:b.dataset.tab}));
 
 function render(){
@@ -404,6 +424,7 @@ function render(){
   else if (view.name==='chapter') renderChapter(view.tab, view.idx);
   else if (view.name==='composer') renderComposer(view.tab, view.idx, view.ci);
   else if (view.name==='writer') renderWriter(view.tab, view.idx, view.ci);
+  else if (view.name==='iliad') renderIliad(view.back);
   else if (view.name==='quiz') { document.body.classList.remove('on-tab'); renderQuiz(); }
 }
 
@@ -502,7 +523,7 @@ function renderChapter(tab, idx){
   app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const ws=c.works[+b.dataset.c].ws; openReader(ws, S.last[ws]); });
 }
 
-const bookRow = (w,i,noAuthor) => `<div class="row"><div class="main"><div class="arch">${noAuthor?esc(w.t.replace(/[«»"]/g,'').trim()[0]):w.img?`<img loading="lazy" src="${esc(w.img.src)}" alt="${esc(w.a)}">`:esc(w.a.trim()[0])}</div><div><div class="t">${esc(w.t)}</div><div class="d">${noAuthor?'':esc(w.a)+' · '}${esc(w.y)}</div></div></div><div class="more">${w.q?`<blockquote>${esc(w.q)}</blockquote>`:''}<p>${esc(w.d)}</p>${w.story?`<details class="story"><summary>О книге</summary>${w.story.map(p=>`<p>${esc(p)}</p>`).join('')}</details>`:''}${w.ws?`<div class="acts"><button class="btn" data-r="${i}">Читать</button>${S.last&&S.last[w.ws]?`<button class="btn ghost" data-c="${i}">Продолжить</button>`:''}</div>`:''}</div></div>`;
+const bookRow = (w,i,noAuthor) => `<div class="row"><div class="main"><div class="arch">${noAuthor?esc(w.t.replace(/[«»"]/g,'').trim()[0]):w.img?`<img loading="lazy" src="${esc(w.img.src)}" alt="${esc(w.a)}">`:esc(w.a.trim()[0])}</div><div><div class="t">${esc(w.t)}</div><div class="d">${noAuthor?'':esc(w.a)+' · '}${esc(w.y)}</div></div></div><div class="more">${w.q?`<blockquote>${esc(w.q)}</blockquote>`:''}<p>${esc(w.d)}</p>${w.story?`<details class="story"><summary>О книге</summary>${w.story.map(p=>`<p>${esc(p)}</p>`).join('')}</details>`:''}${w.ws?`<div class="acts">${w.t==='Илиада'?'<button class="btn" data-il="1">Читать с объяснением слов</button>':''}<button class="btn${w.t==='Илиада'?' ghost':''}" data-r="${i}">Читать</button>${S.last&&S.last[w.ws]?`<button class="btn ghost" data-c="${i}">Продолжить</button>`:''}</div>`:''}</div></div>`;
 const sameWriter = (m,t) => m.n===t || m.n.split(' ').pop()===t;
 const shownWriter = (shown,m) => [...shown].some(t=>sameWriter(m,t));
 const plural = (n,a,b,c) => { const m=n%10, h=n%100; return m===1&&h!==11?a:(m>=2&&m<=4&&(h<12||h>14)?b:c); };
@@ -542,6 +563,43 @@ function renderWriter(tab, idx, ci){
   if (next) $('#nextBtn').onclick = () => go({name:'writer', tab, idx, ci:ci+1}); else $('#upBtn').onclick = () => go({name:'chapter', tab, idx});
   app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => openReader(c.works[+b.dataset.r].ws));
   app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const ws=c.works[+b.dataset.c].ws; openReader(ws, S.last[ws]); });
+}
+
+// ---------- Илиада с объяснением слов (данные: iliada.js, собирает tools/iliada/сборка.py) ----------
+let ilLoading = null;
+function loadIliad(){ if (window.ILIADA) return Promise.resolve(); if (!ilLoading) ilLoading = new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src='iliada.js?v=1'; sc.onload=ok; sc.onerror=()=>{ ilLoading=null; no(); }; document.head.appendChild(sc); }); return ilLoading; }
+app.addEventListener('click', e => { const b = e.target.closest('[data-il]'); if (!b) return; const back = {...view}; loadIliad().then(()=>go({name:'iliad', tab:'lit', back}), ()=>alert('Не удалось загрузить текст. Проверьте интернет.')); });
+const glTip = $('#glTip');
+function hideGloss(){ glTip.classList.remove('open'); app.querySelectorAll('.gw.on').forEach(x=>x.classList.remove('on')); }
+glTip.querySelector('button').onclick = hideGloss;
+function ilLine(t, n){
+  const I = ILIADA;
+  return esc(t).replace(/[А-Яа-яЁё-]+/g, w => { const k=w.toLowerCase(); const g=I.f[k]; return g==null || I.not.includes(k+'@'+n) ? w : `<span class="gw" data-g="${g}">${w}</span>`; });
+}
+function renderIliad(back){
+  document.body.classList.remove('on-tab'); hideGloss();
+  const I = ILIADA;
+  app.innerHTML = `
+    <div class="bar-top"><button class="back" id="backBtn" aria-label="Назад">${BACK}</button><div class="caps">Гомер · перевод Н. Гнедича</div></div>
+    <h1 class="ch">Илиада</h1><div class="period">${esc(I.t)}</div>
+    <div class="il-intro">${I.intro.map(p=>`<p>${esc(p)}</p>`).join('')}</div>
+    <div class="il-fs"><button class="btn ghost" id="ilSm">A−</button><button class="btn ghost" id="ilBg">A+</button></div>
+    ${I.parts.map((p,pi)=>`<div class="il-part"><h3><small>Строки ${p.a}–${p.a+p.l.length-1}</small>${esc(p.h)}</h3>
+      <div class="il-sum"><div class="caps">Что происходит</div>${p.r.map(x=>`<p>${esc(x)}</p>`).join('')}</div>
+      <div class="il-verse">${p.l.map((t,li)=>{ const n=p.a+li; return `<div>${n%5===0?`<i>${n}</i>`:''}${ilLine(t,n)}</div>`; }).join('')}</div></div>`).join('')}
+    <p class="credit" style="margin-top:30px">Текст: <a href="${WS}/wiki/${encodeURIComponent('Илиада (Гомер; Гнедич)/Песнь первая')}" target="_blank" rel="noopener">Викитека</a>, общественное достояние. Пересказ и объяснения слов: Alcerdia.</p>
+    <p class="center"><button class="btn ghost" id="upBtn">Назад к книге</button></p>`;
+  const verse = () => app.querySelectorAll('.il-verse').forEach(v=>v.style.setProperty('--rfs', (S.rfs+1)+'px'));
+  verse();
+  $('#ilSm').onclick = () => { S.rfs = Math.max(14, S.rfs-1); save(); verse(); };
+  $('#ilBg').onclick = () => { S.rfs = Math.min(28, S.rfs+1); save(); verse(); };
+  const up = () => { hideGloss(); go(back || {name:'tab', tab:'lit'}); };
+  $('#backBtn').onclick = up; $('#upBtn').onclick = up;
+  app.querySelectorAll('.il-verse').forEach(v => v.onclick = e => {
+    const w = e.target.closest('.gw'); if (!w){ hideGloss(); return; }
+    const on = w.classList.contains('on'); hideGloss(); if (on) return;
+    w.classList.add('on'); glTip.querySelector('b').textContent = w.textContent; glTip.querySelector('span').textContent = I.g[+w.dataset.g]; glTip.classList.add('open');
+  });
 }
 
 // ---------- quiz ----------
